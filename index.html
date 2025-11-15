@@ -1,0 +1,651 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Biometric Analysis Dashboard</title>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen, Ubuntu, Cantarell, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            padding: 20px;
+            color: #333;
+        }
+
+        .container {
+            max-width: 1400px;
+            margin: 0 auto;
+        }
+
+        .header {
+            text-align: center;
+            color: white;
+            margin-bottom: 30px;
+        }
+
+        .header h1 {
+            font-size: 2.5em;
+            margin-bottom: 10px;
+            text-shadow: 2px 2px 4px rgba(0,0,0,0.2);
+        }
+
+        .header p {
+            font-size: 1.1em;
+            opacity: 0.9;
+        }
+
+        .stats-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
+            gap: 20px;
+            margin-bottom: 30px;
+        }
+
+        .stat-card {
+            background: white;
+            border-radius: 12px;
+            padding: 25px;
+            box-shadow: 0 4px 6px rgba(0,0,0,0.1);
+            transition: transform 0.2s, box-shadow 0.2s;
+        }
+
+        .stat-card:hover {
+            transform: translateY(-5px);
+            box-shadow: 0 8px 12px rgba(0,0,0,0.15);
+        }
+
+        .stat-card h3 {
+            font-size: 0.9em;
+            color: #666;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+            margin-bottom: 10px;
+        }
+
+        .stat-card .value {
+            font-size: 2em;
+            font-weight: bold;
+            color: #667eea;
+        }
+
+        .stat-card .subvalue {
+            font-size: 0.9em;
+            color: #999;
+            margin-top: 5px;
+        }
+
+        .chart-container {
+            background: white;
+            border-radius: 12px;
+            padding: 25px;
+            margin-bottom: 30px;
+            box-shadow: 0 4px 6px rgba(0,0,0,0.1);
+        }
+
+        .chart-container h2 {
+            margin-bottom: 20px;
+            color: #333;
+            font-size: 1.5em;
+            border-bottom: 2px solid #667eea;
+            padding-bottom: 10px;
+        }
+
+        .chart-wrapper {
+            position: relative;
+            height: 400px;
+            margin-bottom: 20px;
+        }
+
+        .chart-wrapper.small {
+            height: 300px;
+        }
+
+        .two-column {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(500px, 1fr));
+            gap: 30px;
+        }
+
+        .info-box {
+            background: #f8f9fa;
+            border-left: 4px solid #667eea;
+            padding: 15px;
+            border-radius: 4px;
+            margin-top: 15px;
+        }
+
+        .info-box p {
+            margin: 5px 0;
+            color: #555;
+        }
+
+        .loading {
+            text-align: center;
+            color: white;
+            font-size: 1.2em;
+            padding: 50px;
+        }
+
+        @media (max-width: 768px) {
+            .two-column {
+                grid-template-columns: 1fr;
+            }
+            .chart-wrapper {
+                height: 300px;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="header">
+            <h1>📊 Biometric Analysis Dashboard</h1>
+            <p id="dateRange">Loading data...</p>
+        </div>
+
+        <div id="loading" class="loading">Loading data...</div>
+
+        <div id="dashboard" style="display: none;">
+            <!-- Summary Statistics Cards -->
+            <div class="stats-grid">
+                <div class="stat-card">
+                    <h3>Mean Events/Day</h3>
+                    <div class="value" id="meanDaily">-</div>
+                    <div class="subvalue">Median: <span id="medianDaily">-</span></div>
+                </div>
+                <div class="stat-card">
+                    <h3>Regularity Score</h3>
+                    <div class="value" id="regularity">-</div>
+                    <div class="subvalue">CV: <span id="cv">-</span></div>
+                </div>
+                <div class="stat-card">
+                    <h3>Peak Time</h3>
+                    <div class="value" id="peakTime">-</div>
+                    <div class="subvalue">Circular Mean</div>
+                </div>
+                <div class="stat-card">
+                    <h3>Total Events</h3>
+                    <div class="value" id="totalEvents">-</div>
+                    <div class="subvalue">Over <span id="totalDays">-</span> days</div>
+                </div>
+                <div class="stat-card">
+                    <h3>Mean Interval</h3>
+                    <div class="value" id="meanInterval">-</div>
+                    <div class="subvalue">hours</div>
+                </div>
+                <div class="stat-card">
+                    <h3>Trend</h3>
+                    <div class="value" id="trend">-</div>
+                    <div class="subvalue" id="trendSub">-</div>
+                </div>
+            </div>
+
+            <!-- Daily Frequency Chart -->
+            <div class="chart-container">
+                <h2>Daily Frequency Over Time</h2>
+                <div class="chart-wrapper">
+                    <canvas id="dailyChart"></canvas>
+                </div>
+                <div class="info-box">
+                    <p><strong>Statistics:</strong> Mean: <span id="dailyMean">-</span> | Std Dev: <span id="dailyStd">-</span> | Variance: <span id="dailyVar">-</span></p>
+                    <p><strong>Days:</strong> Zero events: <span id="daysZero">-</span> | One event: <span id="daysOne">-</span> | ≥2 events: <span id="daysTwoPlus">-</span></p>
+                </div>
+            </div>
+
+            <!-- Time of Day and Day of Week -->
+            <div class="two-column">
+                <div class="chart-container">
+                    <h2>Time of Day Distribution</h2>
+                    <div class="chart-wrapper small">
+                        <canvas id="timeOfDayChart"></canvas>
+                    </div>
+                    <div class="info-box">
+                        <p><strong>Circular Mean:</strong> <span id="circularMean">-</span></p>
+                        <p><strong>Peak Window (80%):</strong> <span id="peakWindow">-</span></p>
+                        <p><strong>Resultant Length (R):</strong> <span id="resultantLength">-</span></p>
+                    </div>
+                </div>
+
+                <div class="chart-container">
+                    <h2>Day of Week Pattern</h2>
+                    <div class="chart-wrapper small">
+                        <canvas id="dayOfWeekChart"></canvas>
+                    </div>
+                    <div class="info-box">
+                        <p><strong>Mean per day:</strong> <span id="dowMean">-</span> | Std Dev: <span id="dowStd">-</span></p>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Inter-Event Intervals -->
+            <div class="chart-container">
+                <h2>Inter-Event Interval Distribution</h2>
+                <div class="chart-wrapper">
+                    <canvas id="intervalChart"></canvas>
+                </div>
+                <div class="info-box">
+                    <p><strong>Mean:</strong> <span id="intervalMean">-</span> hours (<span id="intervalMeanDays">-</span> days) | 
+                       <strong>Median:</strong> <span id="intervalMedian">-</span> hours (<span id="intervalMedianDays">-</span> days)</p>
+                    <p><strong>Range:</strong> <span id="intervalMin">-</span> - <span id="intervalMax">-</span> hours | 
+                       <strong>Std Dev:</strong> <span id="intervalStd">-</span> hours</p>
+                </div>
+            </div>
+
+            <!-- Weekly and Monthly Trends -->
+            <div class="two-column">
+                <div class="chart-container">
+                    <h2>Weekly Trends</h2>
+                    <div class="chart-wrapper small">
+                        <canvas id="weeklyChart"></canvas>
+                    </div>
+                    <div class="info-box">
+                        <p><strong>Mean:</strong> <span id="weeklyMean">-</span> events/week | Std Dev: <span id="weeklyStd">-</span></p>
+                    </div>
+                </div>
+
+                <div class="chart-container">
+                    <h2>Monthly Trends</h2>
+                    <div class="chart-wrapper small">
+                        <canvas id="monthlyChart"></canvas>
+                    </div>
+                    <div class="info-box">
+                        <p><strong>Mean:</strong> <span id="monthlyMean">-</span> events/month | Std Dev: <span id="monthlyStd">-</span></p>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Rolling Averages -->
+            <div class="chart-container">
+                <h2>Rolling Averages & Trend</h2>
+                <div class="chart-wrapper">
+                    <canvas id="rollingChart"></canvas>
+                </div>
+                <div class="info-box">
+                    <p><strong>Rolling Means:</strong> 7-day: <span id="roll7d">-</span> | 14-day: <span id="roll14d">-</span> | 30-day: <span id="roll30d">-</span></p>
+                    <p><strong>Trend:</strong> Slope: <span id="trendSlope">-</span> per day | R²: <span id="trendR2">-</span> | P-value: <span id="trendP">-</span></p>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        let data = null;
+        let charts = {};
+
+        async function loadData() {
+            try {
+                const response = await fetch('data.json');
+                data = await response.json();
+                renderDashboard();
+            } catch (error) {
+                document.getElementById('loading').textContent = 'Error loading data.json. Please run: python analyze.py';
+            }
+        }
+
+        function renderDashboard() {
+            document.getElementById('loading').style.display = 'none';
+            document.getElementById('dashboard').style.display = 'block';
+
+            // Update header
+            const meta = data.metadata;
+            document.getElementById('dateRange').textContent = 
+                `${meta.total_events} events from ${new Date(meta.start_date).toLocaleDateString()} to ${new Date(meta.end_date).toLocaleDateString()}`;
+
+            // Update summary cards
+            const daily = data.daily_frequency;
+            document.getElementById('meanDaily').textContent = daily.mean.toFixed(3);
+            document.getElementById('medianDaily').textContent = daily.median.toFixed(1);
+            document.getElementById('totalEvents').textContent = daily.total_events;
+            document.getElementById('totalDays').textContent = daily.total_days;
+
+            const intervals = data.inter_event_intervals;
+            document.getElementById('regularity').textContent = intervals.regularity_score.toFixed(2);
+            document.getElementById('cv').textContent = intervals.coefficient_of_variation.toFixed(3);
+            document.getElementById('meanInterval').textContent = intervals.mean_hours.toFixed(1);
+
+            const timeOfDay = data.time_of_day;
+            document.getElementById('peakTime').textContent = timeOfDay.circular_mean_time;
+
+            const trend = data.trend_regression;
+            document.getElementById('trend').textContent = trend.trend_direction;
+            document.getElementById('trendSub').textContent = `${(trend.slope_per_week * 100).toFixed(2)}% per week`;
+
+            // Update info boxes
+            document.getElementById('dailyMean').textContent = daily.mean.toFixed(3);
+            document.getElementById('dailyStd').textContent = daily.std_dev.toFixed(3);
+            document.getElementById('dailyVar').textContent = daily.variance.toFixed(3);
+            document.getElementById('daysZero').textContent = daily.days_with_zero;
+            document.getElementById('daysOne').textContent = daily.days_with_one;
+            document.getElementById('daysTwoPlus').textContent = daily.days_with_two_or_more;
+
+            document.getElementById('circularMean').textContent = timeOfDay.circular_mean_time;
+            document.getElementById('peakWindow').textContent = 
+                `${data.peak_period.window_start_time} - ${data.peak_period.window_end_time}`;
+            document.getElementById('resultantLength').textContent = timeOfDay.resultant_length_R.toFixed(3);
+
+            const dow = data.day_of_week;
+            document.getElementById('dowMean').textContent = dow.mean_per_day.toFixed(2);
+            document.getElementById('dowStd').textContent = dow.std_per_day.toFixed(2);
+
+            document.getElementById('intervalMean').textContent = intervals.mean_hours.toFixed(2);
+            document.getElementById('intervalMeanDays').textContent = intervals.mean_days.toFixed(2);
+            document.getElementById('intervalMedian').textContent = intervals.median_hours.toFixed(2);
+            document.getElementById('intervalMedianDays').textContent = intervals.median_days.toFixed(2);
+            document.getElementById('intervalMin').textContent = intervals.min_hours.toFixed(2);
+            document.getElementById('intervalMax').textContent = intervals.max_hours.toFixed(2);
+            document.getElementById('intervalStd').textContent = intervals.std_hours.toFixed(2);
+
+            const weekly = data.weekly_trends;
+            document.getElementById('weeklyMean').textContent = weekly.mean_per_week.toFixed(2);
+            document.getElementById('weeklyStd').textContent = weekly.std_per_week.toFixed(2);
+
+            const monthly = data.monthly_trends;
+            document.getElementById('monthlyMean').textContent = monthly.mean_per_month.toFixed(2);
+            document.getElementById('monthlyStd').textContent = monthly.std_per_month.toFixed(2);
+
+            const rolling = data.rolling_averages;
+            document.getElementById('roll7d').textContent = rolling.rolling_7d_mean.toFixed(3);
+            document.getElementById('roll14d').textContent = rolling.rolling_14d_mean.toFixed(3);
+            document.getElementById('roll30d').textContent = rolling.rolling_30d_mean.toFixed(3);
+
+            document.getElementById('trendSlope').textContent = trend.slope_per_day.toFixed(6);
+            document.getElementById('trendR2').textContent = trend.r_squared.toFixed(4);
+            document.getElementById('trendP').textContent = trend.p_value.toExponential(2);
+
+            // Create charts
+            createDailyChart();
+            createTimeOfDayChart();
+            createDayOfWeekChart();
+            createIntervalChart();
+            createWeeklyChart();
+            createMonthlyChart();
+            createRollingChart();
+        }
+
+        function createDailyChart() {
+            const ctx = document.getElementById('dailyChart').getContext('2d');
+            const dailyData = data.daily_frequency.daily_counts_data;
+            
+            charts.daily = new Chart(ctx, {
+                type: 'line',
+                data: {
+                    labels: dailyData.dates.map(d => new Date(d).toLocaleDateString()),
+                    datasets: [{
+                        label: 'Events per Day',
+                        data: dailyData.counts,
+                        borderColor: '#667eea',
+                        backgroundColor: 'rgba(102, 126, 234, 0.1)',
+                        fill: true,
+                        tension: 0.4,
+                        pointRadius: 2,
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: {
+                        legend: { display: true }
+                    },
+                    scales: {
+                        y: {
+                            beginAtZero: true,
+                            ticks: { stepSize: 1 }
+                        },
+                        x: {
+                            ticks: { maxTicksLimit: 20 }
+                        }
+                    }
+                }
+            });
+        }
+
+        function createTimeOfDayChart() {
+            const ctx = document.getElementById('timeOfDayChart').getContext('2d');
+            const hours = data.time_of_day.hours_data;
+            
+            // Create histogram bins (24 hours)
+            const bins = Array(24).fill(0);
+            hours.forEach(h => {
+                const bin = Math.floor(h);
+                if (bin >= 0 && bin < 24) bins[bin]++;
+            });
+
+            charts.timeOfDay = new Chart(ctx, {
+                type: 'bar',
+                data: {
+                    labels: Array.from({length: 24}, (_, i) => `${i}:00`),
+                    datasets: [{
+                        label: 'Events',
+                        data: bins,
+                        backgroundColor: 'rgba(102, 126, 234, 0.7)',
+                        borderColor: '#667eea',
+                        borderWidth: 1
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: {
+                        legend: { display: false }
+                    },
+                    scales: {
+                        y: { beginAtZero: true },
+                        x: { ticks: { maxTicksLimit: 12 } }
+                    }
+                }
+            });
+        }
+
+        function createDayOfWeekChart() {
+            const ctx = document.getElementById('dayOfWeekChart').getContext('2d');
+            const dow = data.day_of_week;
+            const dayOrder = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
+            
+            charts.dayOfWeek = new Chart(ctx, {
+                type: 'bar',
+                data: {
+                    labels: dayOrder,
+                    datasets: [{
+                        label: 'Total Events',
+                        data: dayOrder.map(d => dow.total_counts_by_day[d] || 0),
+                        backgroundColor: 'rgba(118, 75, 162, 0.7)',
+                        borderColor: '#764ba2',
+                        borderWidth: 1
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: {
+                        legend: { display: false }
+                    },
+                    scales: {
+                        y: { beginAtZero: true }
+                    }
+                }
+            });
+        }
+
+        function createIntervalChart() {
+            const ctx = document.getElementById('intervalChart').getContext('2d');
+            const intervals = data.inter_event_intervals;
+            const intervalHours = intervals.intervals_hours;
+            
+            // Create histogram bins
+            const maxHours = Math.ceil(intervals.max_hours);
+            const binSize = Math.max(1, Math.ceil(maxHours / 25));
+            const numBins = Math.ceil(maxHours / binSize);
+            const bins = Array(numBins).fill(0);
+            const binLabels = [];
+            
+            intervalHours.forEach(h => {
+                const bin = Math.min(Math.floor(h / binSize), numBins - 1);
+                bins[bin]++;
+            });
+            
+            for (let i = 0; i < bins.length; i++) {
+                binLabels.push(`${(i * binSize).toFixed(0)}-${((i + 1) * binSize).toFixed(0)}h`);
+            }
+
+            charts.intervals = new Chart(ctx, {
+                type: 'bar',
+                data: {
+                    labels: binLabels,
+                    datasets: [{
+                        label: 'Frequency',
+                        data: bins,
+                        backgroundColor: 'rgba(255, 99, 132, 0.7)',
+                        borderColor: '#ff6384',
+                        borderWidth: 1
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: {
+                        legend: { display: false }
+                    },
+                    scales: {
+                        y: { beginAtZero: true },
+                        x: { 
+                            title: { display: true, text: 'Interval (hours)' },
+                            ticks: { maxTicksLimit: 15 }
+                        }
+                    }
+                }
+            });
+        }
+
+        function createWeeklyChart() {
+            const ctx = document.getElementById('weeklyChart').getContext('2d');
+            const weekly = data.weekly_trends.weekly_data;
+            
+            charts.weekly = new Chart(ctx, {
+                type: 'bar',
+                data: {
+                    labels: weekly.weeks.map(w => w.split('/')[0]),
+                    datasets: [{
+                        label: 'Events per Week',
+                        data: weekly.counts,
+                        backgroundColor: 'rgba(54, 162, 235, 0.7)',
+                        borderColor: '#36a2eb',
+                        borderWidth: 1
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: {
+                        legend: { display: false }
+                    },
+                    scales: {
+                        y: { beginAtZero: true }
+                    }
+                }
+            });
+        }
+
+        function createMonthlyChart() {
+            const ctx = document.getElementById('monthlyChart').getContext('2d');
+            const monthly = data.monthly_trends.monthly_data;
+            
+            charts.monthly = new Chart(ctx, {
+                type: 'bar',
+                data: {
+                    labels: monthly.months.map(m => m.split('-')[0]),
+                    datasets: [{
+                        label: 'Events per Month',
+                        data: monthly.counts,
+                        backgroundColor: 'rgba(255, 159, 64, 0.7)',
+                        borderColor: '#ff9f40',
+                        borderWidth: 1
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: {
+                        legend: { display: false }
+                    },
+                    scales: {
+                        y: { beginAtZero: true }
+                    }
+                }
+            });
+        }
+
+        function createRollingChart() {
+            const ctx = document.getElementById('rollingChart').getContext('2d');
+            const rolling = data.rolling_averages.rolling_data;
+            const daily = data.daily_frequency.daily_counts_data;
+            
+            charts.rolling = new Chart(ctx, {
+                type: 'line',
+                data: {
+                    labels: rolling.dates.map(d => new Date(d).toLocaleDateString()),
+                    datasets: [
+                        {
+                            label: 'Daily Count',
+                            data: daily.counts,
+                            borderColor: 'rgba(200, 200, 200, 0.5)',
+                            backgroundColor: 'rgba(200, 200, 200, 0.1)',
+                            pointRadius: 1,
+                            order: 3
+                        },
+                        {
+                            label: '7-day Rolling',
+                            data: rolling.rolling_7d,
+                            borderColor: '#36a2eb',
+                            backgroundColor: 'rgba(54, 162, 235, 0.1)',
+                            fill: false,
+                            tension: 0.4,
+                            order: 2
+                        },
+                        {
+                            label: '14-day Rolling',
+                            data: rolling.rolling_14d,
+                            borderColor: '#ff9f40',
+                            backgroundColor: 'rgba(255, 159, 64, 0.1)',
+                            fill: false,
+                            tension: 0.4,
+                            order: 1
+                        },
+                        {
+                            label: '30-day Rolling',
+                            data: rolling.rolling_30d,
+                            borderColor: '#667eea',
+                            backgroundColor: 'rgba(102, 126, 234, 0.1)',
+                            fill: false,
+                            tension: 0.4,
+                            order: 0
+                        }
+                    ]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: {
+                        legend: { display: true }
+                    },
+                    scales: {
+                        y: { beginAtZero: true },
+                        x: { ticks: { maxTicksLimit: 20 } }
+                    }
+                }
+            });
+        }
+
+        // Load data on page load
+        loadData();
+    </script>
+</body>
+</html>
+
